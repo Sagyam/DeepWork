@@ -144,7 +144,8 @@ are blueprints and their prices.
 | L14 | Bus station | the bus station, on its half block: lanes, bays and buses round the platform behind (`realYard()`) | `l14_bus.py` | in |
 | L8 | Museum of art | the museum, on its whole block: a forecourt, a lawn and fountain before each wing (`realYard()`) | `l8_museum.py` | in |
 | L9 | Grand theatre | the theatre, on its whole block, turned side on to face Founders' Square (`ry` in `DEFS.l9`): a plaza before it, a service yard behind | `l9_theatre.py` | in |
-| L10-L13 | Cathedral, station, city park, stadium | landmark sites ([ROADMAP.md](ROADMAP.md#landmarks)) | | |
+| L10 | Cathedral | the cathedral, on its whole block, turned like the theatre to face the Green: a churchyard and gardens in railings round it (`realYard()`); its own `ruin` piece at damage 2 and 3 | `l10_cathedral.py` | in |
+| L11-L13 | Station, city park, stadium | landmark sites ([ROADMAP.md](ROADMAP.md#landmarks)) | | |
 
 Props, each one glb of named pieces: `cars` (`vehicles.py`), `trees`,
 `street`, `bridge`, `civic` (water tower, crane, scaffold, rubble, park

@@ -91,6 +91,9 @@ const LANDMARK_BLOCKS: &[(i32, i32, District)] = &[
     // East of Founders' Square, across Baker Street: the theatre, the whole
     // block. It stands side on to Commerce Avenue, its front to the square.
     (-1, 2, Downtown),
+    // West of the Green, across Market Street: the cathedral, the whole block,
+    // its front to the grass.
+    (-1, -2, Civic),
 ];
 
 /// Where a landmark stands: `(need, x, y, slot, cols)`. It takes `cols`
@@ -104,6 +107,7 @@ const SITES: &[(&str, i32, i32, u32, u32)] = &[
     ("town-bus-station", -2, -1, 6, 2),
     ("city-museum", 2, -2, 4, 4),
     ("city-theatre", -1, 2, 0, 4),
+    ("city-cathedral", -1, -2, 4, 4),
 ];
 
 /// Blocks kept as open ground: `(x, y, kind, name, level it opens at)`.
@@ -181,6 +185,7 @@ pub const NEIGHBOURHOODS: &[Neighbourhood] = &[
     hood("westgate", "Westgate", &[(-2, -1)]),
     hood("museum_mile", "Museum Mile", &[(2, -2)]),
     hood("theatreland", "Theatreland", &[(-1, 2)]),
+    hood("cathedral_close", "Cathedral Close", &[(-1, -2)]),
 ];
 
 const fn hood(
@@ -424,6 +429,17 @@ mod tests {
         assert_eq!(
             (blocks()[theatre.block].x - 1, blocks()[theatre.block].y),
             (square.x, square.y)
+        );
+        // The cathedral's address is on Mill Lane; it faces the Green.
+        let cathedral = site("city-cathedral").unwrap();
+        assert_eq!(STREETS[cathedral.street].id, "mill");
+        let green = blocks()
+            .iter()
+            .find(|b| b.ground == Ground::Park(ParkKind::Green, "The Green"))
+            .unwrap();
+        assert_eq!(
+            (blocks()[cathedral.block].x + 1, blocks()[cathedral.block].y),
+            (green.x, green.y)
         );
     }
 

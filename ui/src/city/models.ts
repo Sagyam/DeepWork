@@ -164,6 +164,13 @@ function stackReal(p: Parts, s: Spec, def: RealDef, floors: number, roof: boolea
   return { top: def.top(floors) + KERB, w: s.w, d: s.d, anchors };
 }
 
+/** The model's own broken top (`ruin` in its RealDef), set on its stack. False if it has none. */
+function putRuin(p: Parts, s: Spec, def: RealDef): boolean {
+  if (!def.ruin) return false;
+  putReal(p, def, def.ruin.piece, paintOf(s), s.damage, null, 0, def.ruin.y + KERB, 0, def.ruin.ry);
+  return true;
+}
+
 /** A picket fence along x from x0 to x1 at z, from the model's fence pieces, panels stretched to fit. */
 function picket(p: Parts, def: RealDef, s: Spec, x0: number, x1: number, z: number) {
   const L = x1 - x0;
@@ -321,6 +328,60 @@ function realYard(p: Parts, rp: Parts, s: Spec, def: RealDef, r: () => number) {
       if (dx - -ex > 3) {
         p.box(asphalt, dx + ex, KERB + 0.01, s.d - 1, (dx - ex) / 2, 0, cz);
         parked(p, (dx - ex) / 2, cz + 4.5, 0, s.seed + 5, KERB, { name: "truck" });
+      }
+      break;
+    }
+    case "l10": {
+      // The close, turned to face +x (DEFS.l10): lamps and bollards before
+      // the west steps; lawns down both sides and round the apse behind low
+      // iron railings, with old headstones on one side and benches between
+      // roses on the other; limes behind the apse.
+      const stone = groundMat("pave", 3.6, { roughness: 0.88, color: 0xe6e0d4 });
+      p.box(stone, LW - 0.4, KERB, LD - 0.4, 0, 0, cz);
+      if (LW <= 2 * LOT) break; // the model viewer: only the paving
+      const ex = LW / 2 - 0.2;
+      const ez = LD / 2 - 0.3;
+      const [n0, n1] = [2.4, 22.6]; // the nave's lawns, porch to tower, along x
+      const a1 = -9.8; // the apse's lawn, from here back
+      const lawnY = KERB + 0.06;
+      p.box(lawn(), a1 + ex - 0.6, lawnY, 2 * ez - 0.6, (a1 - ex + 0.6) / 2, 0, cz);
+      const slab = mat(0x9a968a, { roughness: 0.95 });
+      const dark = mat(0x74736a, { roughness: 0.95 });
+      for (const sz of [-1, 1]) {
+        const at = (z: number) => cz + sz * z;
+        p.box(lawn(), n1 - n0, lawnY, ez - 0.3 - 9, (n0 + n1) / 2, 0, at((ez - 0.3 + 9) / 2));
+        for (const [x0, x1] of [[n0, n1], [-ex + 0.3, a1]]) fenceRun(p, "fence_iron", sz > 0 ? x0 : x1, at(ez - 0.2), sz > 0 ? x1 : x0, at(ez - 0.2), 0.6);
+        // The parvis: lamps by the towers, bollards along the kerb.
+        for (const z of [5.6, 13.6]) furniture(p, "lamp_heritage", ex - 0.9, KERB, at(z));
+        for (let z = 1.2; z < ez; z += 2.4) furniture(p, "bollard", ex - 0.3, KERB, at(z));
+        planter(p, ex - 1.4, at(9.6), s.seed + sz);
+        // Limes round the apse, a yew by the transept.
+        for (const [x, z, k] of [[-28.6, 4.6, 0.8], [-27.2, 11.6, 0.95], [-20.6, 13.6, 0.7]]) tree(p, x, at(z), k + r() * 0.1, s.seed * 5 + sz * 13 + x, KERB, ["linden", "maple", "linden"]);
+        for (const x of [-12.4, -15.6]) shrub(p, x, at(14), s.seed * 3 + x * sz);
+      }
+      // The churchyard: two rows of headstones, leaning, some of them crosses.
+      for (let row = 0; row < 2; row++) {
+        for (let x = n0 + 1.2 + row * 0.7; x < n1 - 0.6; x += 1.75) {
+          if (r() < 0.14) continue;
+          const [gx, gz] = [x + (r() - 0.5) * 0.4, cz - 12.9 - row * 1.5];
+          const m = r() < 0.5 ? slab : dark;
+          const [rx, rz] = [(r() - 0.5) * 0.16, (r() - 0.5) * 0.14];
+          const h = 0.7 + r() * 0.35;
+          if (r() < 0.3) {
+            p.box(m, 0.16, h + 0.4, 0.14, gx, lawnY - 0.05, gz, 0, rx, rz);
+            p.box(m, 0.56, 0.15, 0.13, gx, lawnY + h * 0.85, gz, 0, rx, rz);
+            p.box(m, 0.55, 0.16, 0.4, gx, lawnY - 0.02, gz);
+          } else {
+            p.box(m, 0.6, h, 0.13, gx, lawnY - 0.05, gz, 0, rx, rz);
+            p.add(m, new THREE.CylinderGeometry(0.3, 0.3, 0.13, 12, 1, false, Math.PI / 2, Math.PI), gx, lawnY - 0.05 + h, gz, Math.PI / 2 + rx, 0, rz);
+          }
+        }
+      }
+      // Across the nave from it, benches between the roses, facing the sun.
+      for (let i = 0; i < 4; i++) {
+        const x = n0 + 2.6 + i * 5;
+        furniture(p, "bench", x, lawnY, cz + 13.4, 0);
+        for (const k of [-1.7, 1.7]) shrub(p, x + k, cz + 13.3, s.seed * 9 + i * 7 + k, lawnY, 0.8);
       }
       break;
     }
@@ -1181,7 +1242,7 @@ export function building(s: Spec): { group: THREE.Group; info: ModelInfo } {
   const top = stackReal(p, s, def, floors, !broken, info);
   if (top.anchors.smoke) info.emitters.push({ pos: top.anchors.smoke, kind: "smoke", rate: s.damage ? 0 : s.style === "factory" || s.style === "powerstation" ? 1.4 : 0.25 });
   if (top.anchors.beacon) info.beacons.push(top.anchors.beacon);
-  if (broken) wreckTop(p, top.w, top.d, top.top, def.debris, r, THREE.MathUtils.clamp(top.top / 20, 0.4, 1));
+  if (broken && !putRuin(p, s, def)) wreckTop(p, top.w, top.d, top.top, def.debris, r, THREE.MathUtils.clamp(top.top / 20, 0.4, 1));
   if (s.shiny && !broken) finial(p, top.top);
 
   if (s.damage >= 1) {
@@ -1202,7 +1263,7 @@ export function building(s: Spec): { group: THREE.Group; info: ModelInfo } {
 }
 
 /** Models whose walls are brick or stone: their ruins keep ragged stumps of wall. */
-const MASONRY = new Set(["a1", "a2", "a5", "a6", "a7", "s1", "s2", "s4", "s5", "s6", "s7", "s9", "o4", "c2", "c5", "c7", "l1", "l3", "f1", "e1", "p1", "l5", "l7", "l8", "l9", "l14", "e2", "e3", "p2", "w2"]);
+const MASONRY = new Set(["a1", "a2", "a5", "a6", "a7", "s1", "s2", "s4", "s5", "s6", "s7", "s9", "o4", "c2", "c5", "c7", "l1", "l3", "f1", "e1", "p1", "l5", "l7", "l8", "l9", "l10", "l14", "e2", "e3", "p2", "w2"]);
 
 /**
  * A ruin (damage 3) of a realistic building: the burnt shell left standing,
@@ -1223,7 +1284,7 @@ function shell(s: Spec, def: RealDef): { group: THREE.Group; info: ModelInfo } {
   const floors = s.floors > 1 ? Math.max(1, Math.round(s.floors * (0.5 + r() * 0.12))) : 1;
   const top = stackReal(p, burnt, def, floors, false, info);
   info.height = top.top;
-  {
+  if (!putRuin(p, burnt, def)) {
     // The broken top: ragged stumps of wall along each edge (masonry) or
     // charred joists and rafters standing out of it (timber and glass).
     const paint: Paint = { wall: s.wall, accent: s.accent, roof: 0, signs: 0 };

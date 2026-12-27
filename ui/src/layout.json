@@ -303,6 +303,16 @@
       "level": 0,
       "open": false,
       "spots": []
+    },
+    {
+      "x": -1,
+      "y": -2,
+      "district": "civic",
+      "park": null,
+      "name": null,
+      "level": 0,
+      "open": false,
+      "spots": []
     }
   ],
   "streets": [
@@ -1339,6 +1349,18 @@
       "owned": false,
       "price": 500,
       "for_sale": false
+    },
+    {
+      "id": "city-cathedral-1",
+      "block": 22,
+      "slot": 4,
+      "cols": 4,
+      "rows": 2,
+      "street": 1,
+      "address": "9 Mill Lane",
+      "owned": false,
+      "price": 200,
+      "for_sale": false
     }
   ],
   "neighbourhoods": [
@@ -1417,6 +1439,13 @@
       "name": "Theatreland",
       "blocks": [
         21
+      ]
+    },
+    {
+      "id": "cathedral_close",
+      "name": "Cathedral Close",
+      "blocks": [
+        22
       ]
     }
   ]
