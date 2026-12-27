@@ -95,6 +95,7 @@ export const PUBLIC: Record<string, { kind: Kind; style: string; model?: string 
   bus_station: { kind: "landmark", style: "busstation", model: "l14" },
   museum: { kind: "landmark", style: "museum", model: "l8" },
   theatre: { kind: "landmark", style: "theatre", model: "l9" },
+  cathedral: { kind: "landmark", style: "cathedral", model: "l10" },
 };
 
 /**
@@ -359,6 +360,7 @@ export function shape(grade: number, seed: number, look?: { kind: Kind; style: s
   if (style === "busstation") [w, d, floors] = [26, 23.8, 2];
   if (style === "museum") [w, d, floors] = [54.3, 24.2, 2];
   if (style === "theatre") [w, d, floors] = [51.2, 27.1, 2];
+  if (style === "cathedral") [w, d, floors] = [57.6, 30.4, 3];
   return { kind, style, grade: g, w, d, floors, floorH, height: floors * floorH, wall, accent, seed: own };
 }
 

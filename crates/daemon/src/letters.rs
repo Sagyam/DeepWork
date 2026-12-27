@@ -187,6 +187,9 @@ pub fn write(about: About, roll: u64) -> String {
             Kind::Theatre => pick(&[format!(
                 "The new theatre on {street} opened with a play about a town like ours. Mum cried at the end and says she didn't."
             )]),
+            Kind::Cathedral => pick(&[format!(
+                "They rang the cathedral bells on {street} for the first time this morning. The whole street came out in slippers to listen."
+            )]),
             Kind::Park => pick(&[
                 "The new park is the best thing in town. We go every evening, rain or not.".to_string(),
             ]),
