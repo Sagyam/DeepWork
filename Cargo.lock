@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "deepwork"
-version = "2026.11.10"
+version = "2026.12.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -663,7 +663,7 @@ dependencies = [
 
 [[package]]
 name = "deepwork-agent"
-version = "2026.11.10"
+version = "2026.12.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "deepwork-proto"
-version = "2026.11.10"
+version = "2026.12.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "deepwork-ui"
-version = "2026.11.10"
+version = "2026.12.0"
 dependencies = [
  "deepwork-proto",
  "serde",
@@ -694,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "deepworkd"
-version = "2026.11.10"
+version = "2026.12.0"
 dependencies = [
  "anyhow",
  "clap",
