@@ -12,7 +12,7 @@ use deepwork_proto::{
     SessionInfo, SessionKind, SessionState, Status, Upcoming,
 };
 use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp, ToSpan, Zoned};
+use jiff::{SignedDuration, Timestamp, ToSpan, ZonedDateTime};
 use tokio::sync::watch;
 use tracing::{error, info, warn};
 
@@ -146,7 +146,7 @@ impl Core {
             TimeZone::UTC
         });
         let since = Timestamp::now()
-            .to_zoned(tz.clone())
+            .to_zoned_datetime(tz.clone())
             .date()
             .checked_sub(3.days())
             .map(|d| d.to_string())
@@ -537,15 +537,15 @@ impl Core {
         }
     }
 
-    fn now(&self) -> Zoned {
-        Timestamp::now().to_zoned(self.tz.clone())
+    fn now(&self) -> ZonedDateTime {
+        Timestamp::now().to_zoned_datetime(self.tz.clone())
     }
 
-    fn occurrences(&self, now: &Zoned) -> Vec<Occurrence> {
+    fn occurrences(&self, now: &ZonedDateTime) -> Vec<Occurrence> {
         schedule::occurrences(&self.cfg.routines, now, HORIZON)
     }
 
-    fn skip_tokens_left(&self, now: &Zoned) -> u32 {
+    fn skip_tokens_left(&self, now: &ZonedDateTime) -> u32 {
         let week = schedule::week_start(now).as_second();
         let used = self.store.skips_since(week).unwrap_or_else(|e| {
             error!("could not count skips: {e:#}");
@@ -554,7 +554,7 @@ impl Core {
         self.cfg.schedule.skip_tokens_per_week.saturating_sub(used)
     }
 
-    fn upcoming(&self, now: &Zoned) -> Vec<Upcoming> {
+    fn upcoming(&self, now: &ZonedDateTime) -> Vec<Upcoming> {
         self.occurrences(now)
             .into_iter()
             .filter_map(|o| {

@@ -374,7 +374,7 @@ impl Default for City {
 fn day_of(ts: i64, tz: &TimeZone) -> Date {
     Timestamp::from_second(ts)
         .unwrap_or_default()
-        .to_zoned(tz.clone())
+        .to_zoned_datetime(tz.clone())
         .date()
 }
 
@@ -1672,7 +1672,7 @@ impl City {
 
     /// The world as of `now`, with the running session's site.
     pub fn world(&self, running: Option<&Running>, now: Timestamp, tz: &TimeZone) -> World {
-        let today = now.to_zoned(tz.clone()).date();
+        let today = now.to_zoned_datetime(tz.clone()).date();
         let level = self.level.min(plan::LEVELS.len() as u32);
         let tier_floor_secs: u64 = (0..level).map(plan::level_secs).sum();
         let next_tier_secs = ((level as usize) < plan::LEVELS.len())
