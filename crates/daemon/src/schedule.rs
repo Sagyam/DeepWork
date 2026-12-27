@@ -6,7 +6,7 @@
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp, ToSpan, Zoned};
+use jiff::{SignedDuration, Timestamp, ToSpan, ZonedDateTime};
 
 use crate::config::{NudgeConfig, Routine, on_day};
 use crate::session::MIN_COUNTDOWN;
@@ -34,7 +34,11 @@ pub type RunKey = (String, String);
 
 /// Runs whose window ends after `now` and that start within `horizon`, soonest
 /// first. Yesterday is included so a window running past midnight is found.
-pub fn occurrences(routines: &[Routine], now: &Zoned, horizon: SignedDuration) -> Vec<Occurrence> {
+pub fn occurrences(
+    routines: &[Routine],
+    now: &ZonedDateTime,
+    horizon: SignedDuration,
+) -> Vec<Occurrence> {
     let tz = now.time_zone();
     let now_ts = now.timestamp();
     let last = now_ts + horizon;
@@ -42,7 +46,7 @@ pub fn occurrences(routines: &[Routine], now: &Zoned, horizon: SignedDuration) -
     let Ok(mut date) = now.date().checked_sub(1.day()) else {
         return out;
     };
-    let last_date = last.to_zoned(tz.clone()).date();
+    let last_date = last.to_zoned_datetime(tz.clone()).date();
     while date <= last_date {
         for r in routines {
             if !on_day(&r.days, date.weekday()) {
@@ -74,7 +78,7 @@ pub fn occurrences(routines: &[Routine], now: &Zoned, horizon: SignedDuration) -
 /// A local time on `date`. In a DST gap this is the moment just after it.
 fn local(date: Date, time: jiff::civil::Time, tz: &TimeZone) -> Option<Timestamp> {
     date.to_datetime(time)
-        .to_zoned(tz.clone())
+        .to_zoned_datetime(tz.clone())
         .ok()
         .map(|z| z.timestamp())
 }
@@ -94,12 +98,12 @@ pub fn due(
 }
 
 /// Monday 00:00 of the current week, local time.
-pub fn week_start(now: &Zoned) -> Timestamp {
+pub fn week_start(now: &ZonedDateTime) -> Timestamp {
     let date = now.date();
     let back = i64::from(date.weekday().to_monday_zero_offset());
     date.checked_sub(back.days())
         .ok()
-        .and_then(|d| d.to_zoned(now.time_zone().clone()).ok())
+        .and_then(|d| d.to_zoned_datetime(now.time_zone().clone()).ok())
         .map_or(now.timestamp(), |z| z.timestamp())
 }
 
@@ -108,7 +112,7 @@ pub fn week_start(now: &Zoned) -> Timestamp {
 /// ended recently.
 pub fn nudge(
     cfg: &NudgeConfig,
-    now: &Zoned,
+    now: &ZonedDateTime,
     last_end: Option<Timestamp>,
     next_routine: Option<Timestamp>,
 ) -> Option<deepwork_proto::Nudge> {
@@ -145,10 +149,10 @@ mod tests {
     use crate::config::{ClockTime, Day};
     use jiff::civil::{Time, Weekday, date};
 
-    fn at(y: i16, m: i8, d: i8, h: i8, min: i8) -> Zoned {
+    fn at(y: i16, m: i8, d: i8, h: i8, min: i8) -> ZonedDateTime {
         date(y, m, d)
             .at(h, min, 0, 0)
-            .to_zoned(TimeZone::get("Asia/Kathmandu").unwrap())
+            .to_zoned_datetime(TimeZone::get("Asia/Kathmandu").unwrap())
             .unwrap()
     }
 
@@ -224,10 +228,10 @@ mod tests {
         let tz = TimeZone::get("America/New_York").unwrap();
         let now = date(2026, 3, 8)
             .at(1, 0, 0, 0)
-            .to_zoned(tz.clone())
+            .to_zoned_datetime(tz.clone())
             .unwrap();
         let occs = occurrences(&[routine("r", &[], 2, 30, 60)], &now, DAY);
-        let start = occs[0].start.to_zoned(tz);
+        let start = occs[0].start.to_zoned_datetime(tz);
         assert_eq!(start.date(), date(2026, 3, 8));
         assert_eq!(start.hour(), 3);
     }
