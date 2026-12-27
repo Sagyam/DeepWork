@@ -31,6 +31,7 @@ pub enum Kind {
     BusStation,
     Museum,
     Theatre,
+    Cathedral,
 }
 
 impl Kind {
@@ -57,6 +58,7 @@ impl Kind {
             Kind::BusStation => "bus_station",
             Kind::Museum => "museum",
             Kind::Theatre => "theatre",
+            Kind::Cathedral => "cathedral",
         }
     }
 
@@ -75,6 +77,7 @@ impl Kind {
             Kind::Hospital | Kind::CityHall => 720,
             Kind::Theatre => 840,
             Kind::Museum => 960,
+            Kind::Cathedral => 1200,
             Kind::Tower => 1500,
         };
         minutes * 60
@@ -111,7 +114,8 @@ impl Kind {
             | Kind::CityHall
             | Kind::BusStation
             | Kind::Museum
-            | Kind::Theatre => 3,
+            | Kind::Theatre
+            | Kind::Cathedral => 3,
             Kind::Tower => 4,
         }
     }
@@ -503,6 +507,14 @@ pub const NEEDS: &[Need] = &[
         Theatre,
         Downtown,
     ),
+    landmark(
+        "city-cathedral",
+        2,
+        "A cathedral",
+        "The old chapel holds sixty. At Christmas half the town sings carols from the pavement.",
+        Cathedral,
+        Civic,
+    ),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -745,6 +757,7 @@ fn default_name(need: &Need, n: u32, ordinal: usize) -> String {
         BusStation => "Union Bus Station".into(),
         Museum => "City Museum of Art".into(),
         Theatre => "Grand Theatre".into(),
+        Cathedral => "Cathedral of Our Lady".into(),
     }
 }
 
@@ -879,12 +892,13 @@ mod tests {
             ("town-bus-station", 1),
             ("city-museum", 1),
             ("city-theatre", 1),
+            ("city-cathedral", 1),
         ];
         let now: Vec<(&str, u32)> = NEEDS.iter().map(|n| (n.id, n.lots)).collect();
         assert_eq!(&now[..shipped.len()], shipped);
         assert_eq!(lots()[0].id, "hamlet-homes-1");
         assert_eq!(lots()[4].id, "hamlet-shops-1");
-        assert_eq!(lots().len(), 75);
+        assert_eq!(lots().len(), 76);
     }
 
     #[test]

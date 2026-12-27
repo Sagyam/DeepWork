@@ -75,8 +75,10 @@ blocks group into named neighbourhoods (`NEIGHBOURHOODS`).
   monument and the bus station greet the highway at Westgate, the west end
   of Main Street; the museum fills Museum Mile, across Mill Lane from the
   Canal Quarter; the theatre fills Theatreland, its address on Commerce
-  Avenue, its front to Founders' Square. A landmark still takes its turn in its district's slots,
-  so moving one to a site moves no other lot.
+  Avenue, its front to Founders' Square; the cathedral fills Cathedral
+  Close, its address on Mill Lane, its front to the Green. A landmark still
+  takes its turn in its district's slots, so moving one to a site moves no
+  other lot.
 
 - **Landmarks unlock, they aren't needs** (`landmark()` in `plan.rs`): one
   opens at its level, stays open in every level after, and never holds back

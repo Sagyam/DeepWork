@@ -71,6 +71,8 @@ export interface RealDef {
    * stumps of wall stand on it.
    */
   walls?: [number, number, number, number];
+  /** A piece for the broken top at damage 2 and 3, in place of loose chunks and stumps. */
+  ruin?: { piece: string; y: number; ry?: number };
   /** Stand-back on a landmark's site, bigger than a lot (a forecourt). */
   siteFront?: number;
 }
@@ -131,6 +133,10 @@ const L8_TOP = 12.0;
 /** The theatre's pieces (l9_theatre.py): the loggia's floor, the columns' tops. */
 const L9_G = 6.0;
 const L9_UP = 14.0;
+/** The cathedral's pieces (l10_cathedral.py): the towers' first string, the nave's cornice, the belfries' cornice. */
+const L10_G = 8.6;
+const L10_UP = 18.4;
+const L10_BEL = 29.6;
 const E2_G = 4.4;
 const E2_FL = 3.7;
 const E3_TOP = 1.3 + 6.0;
@@ -832,6 +838,33 @@ export const DEFS: Record<string, RealDef> = {
     walls: [44, 24, 0.2, 0],
     // In the middle of its block, sides to the two avenues.
     siteFront: 2.45,
+  },
+  l10: {
+    id: "l10",
+    kind: "landmark",
+    style: "cathedral",
+    // Turned a quarter round like the theatre: its west front to the site's
+    // +x, across the street from the Green, the apse to -x. The site's sizes:
+    // steps to apse along x, transept to transept across z.
+    w: 57.6,
+    d: 30.4,
+    front: 0.6,
+    floors: () => 3,
+    stack: (floors, roof) => [
+      ...(floors > 0 ? [{ piece: "ground", y: 0, ry: Math.PI / 2 }] : []),
+      ...(floors > 1 ? [{ piece: "upper", y: L10_G, ry: Math.PI / 2 }] : []),
+      ...(floors > 2 ? [{ piece: "crown", y: L10_UP, ry: Math.PI / 2 }] : []),
+      ...(roof ? [{ piece: "roof", y: L10_BEL, ry: Math.PI / 2 }] : []),
+    ],
+    top: (floors) => [0, L10_G, L10_UP, L10_BEL][floors] ?? L10_BEL,
+    // The crosses on the spires.
+    height: () => 53.3,
+    debris: 0xd8ccb4,
+    walls: [44, 9.8, -4.5, 0],
+    // Jagged towers, two gables and charred trusses in the crown's place.
+    ruin: { piece: "ruin", y: L10_UP, ry: Math.PI / 2 },
+    // In the middle of its block, its sides to Mill Lane and the back street.
+    siteFront: 0.8,
   },
   l14: {
     id: "l14",
@@ -1995,6 +2028,8 @@ const DECO_METALS = [0x8a6440, 0xc4c8cc, 0x6a8a76, 0xdcd8cc, 0x2e2e30, 0xb08a5a]
 const MOSAICS = [0x5ab4b4, 0x8cb4dc, 0xd4d8d8, 0x7cbca0, 0xe4d4b0];
 /** O5's enamel spandrels: teal, cobalt, mustard, coral, slate, mint. */
 const PANELS50 = [0x1f6f78, 0x2a4a8a, 0xd8a838, 0xd8604a, 0x46525e, 0x8ccab0];
+/** L10's carved stone, near its walls' own colour (minster_tex): Caen stone, pale and warm. */
+const CARVED = 0xe4d6ba;
 /** Foliage tints over the leaf textures: mid greens, a dark one, a yellow-green, a blue-green. */
 const FOLIAGE = [0xd6e2c4, 0xbcd0a8, 0xe8ecc0, 0xa8bc98, 0xc8dcc8, 0xdce8b0];
 /** Car paint, as on real roads: white, black, silvers and greys most; then blue, red, green, beige, burgundy. */
@@ -2339,7 +2374,7 @@ export function realMat(id: string, role: string, paint: Paint, damage: number, 
     return g;
   };
   // A ruin's windows: burnt out, black and empty.
-  if (damage >= 3 && role.endsWith("glass")) role = "gutted";
+  if (damage >= 3 && (role.endsWith("glass") || role === "stained" || role === "rose")) role = "gutted";
   switch (role) {
     case "gutted": m = plain(0x0b0a09, 0.95); break;
     case "brick": m = w(pbr("brick", [1.72, 1.8], { rough: true, color: id === "c1" ? 0xffffff : pick(BRICK_TINTS, paint.wall) }), 1.6); break;
@@ -2710,6 +2745,26 @@ export function realMat(id: string, role: string, paint: Paint, damage: number, 
       m = plain(0xf0c060, 0.34, 1, { emissive: 0xffc870, emissiveIntensity: 0 });
       if (damage < 2) m.userData.night = 0.5;
       break;
+    // The cathedral (l10_cathedral.py): coursed limestone, the same stone cut
+    // smooth for tracery and figures, spires floodlit at night, lead roofs,
+    // oak louvres; stained glass, dark by day, lit from inside at night.
+    case "minster": m = w(pbr("minster", [3, 2.56], { roughness: 0.86 }), 1.1); break;
+    case "carved": m = w(pbr("render", [3, 3], { roughness: 0.85, normal: 0.7, color: CARVED }), 1.1); break;
+    case "spirestone":
+      m = pbr("render", [3, 3], { roughness: 0.85, normal: 0.7, color: CARVED, emissive: 0xffc890, emissiveMap: tex("render_col", [3, 3]), emissiveIntensity: 0 });
+      if (damage < 2) m.userData.night = 0.16;
+      m = w(m as THREE.MeshStandardMaterial, 1.1);
+      break;
+    case "leadroof": m = w(pbr("zincseam", [1.3, 1.3], { roughness: 0.6, metalness: 0.35, color: 0x9ea6ac }), 1); break;
+    case "churchoak": m = w(pbr("wood", [1.2, 1.2], { roughness: 0.75, color: 0xc08a58 }), 0.6); break;
+    case "louvreoak": m = w(plain(0x5a4a3c, 0.85), 0.8); break;
+    case "stained":
+    case "rose": {
+      const t = tex(`${role}_col`);
+      m = sheen({ map: t, color: 0x6a6a70, roughness: 0.38, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 });
+      if (damage < 2) m.userData.night = 1.5;
+      break;
+    }
     // The police station (e2_police.py): the blue lamp, lit at night; the flag.
     case "bluelamp":
       m = plain(0x1d3f8a, 0.2, 0, { emissive: 0x3a6cff, emissiveIntensity: 0 });
