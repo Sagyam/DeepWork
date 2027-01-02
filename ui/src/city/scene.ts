@@ -24,7 +24,7 @@ import { onQuality, QUALITY, qualityPref, type QualitySpec } from "./quality";
 import { Fx } from "./fx";
 import { IMPOSTOR_NEAR, Impostors, loaded } from "./impostor";
 import { thumbnail } from "./thumbs";
-import { groundMat, interiorUniforms, LEAF_OPT, leafDepth, loadReal, realMat, realPiece, setRealEnv, setSignals, setSprayScale, setWaterTime, useModels } from "./real";
+import { groundMat, interiorUniforms, LEAF_OPT, leafDepth, loadReal, realMat, realPiece, setRealEnv, setSignals, setSprayScale, setWaterTime, texturesComing, texturesSettled, useModels } from "./real";
 import { modelsStatus, type ModelsStatus } from "../models";
 import { KERB_SET, LAMP_T, streetProps, TREE_T } from "./street";
 import { Traffic } from "./traffic";
@@ -392,6 +392,11 @@ export class City {
   /** The shop's picture of a blueprint (thumbs.ts), or null while its model is not loaded. */
   blueprintPic(id: string): string | null {
     return thumbnail(this.renderer, id);
+  }
+
+  /** Resolves when the pictures just drawn can be drawn again with all their textures; null if they have them. */
+  picsPending(): Promise<void> | null {
+    return texturesComing() ? texturesSettled() : null;
   }
 
   static async create(el: HTMLElement, story: (text: string) => void): Promise<City> {

@@ -1456,13 +1456,24 @@ export function realPiece(id: string, name: string): RealPart[] {
 
 const texLoader = new THREE.TextureLoader();
 const library = new Map<string, THREE.Texture>();
+/** Library textures still on their way: what uses them draws black until they land. */
+const coming = new Set<Promise<unknown>>();
+
+function track(p: Promise<unknown>) {
+  const q: Promise<unknown> = p.catch((e) => console.warn("texture", e)).finally(() => coming.delete(q));
+  coming.add(q);
+}
+
+export const texturesComing = () => coming.size > 0;
+/** Resolves once every texture asked for so far has loaded (or failed). */
+export const texturesSettled = async () => void (await Promise.all(coming));
 
 /** A library texture; `tile` is its size in metres (UV0 is in metres). */
 export function tex(name: string, tile: [number, number] = [1, 1], color = true): THREE.Texture {
   const key = `${name}:${tile}`;
   let t = library.get(key);
   if (!t) {
-    t = isBc7(`${BASE}tex/${name}.png`) ? compressed(`${BASE}tex/${name}`) : texLoader.load(`${BASE}tex/${name}.png`);
+    t = isBc7(`${BASE}tex/${name}.png`) ? compressed(`${BASE}tex/${name}`) : loadPng(`${BASE}tex/${name}.png`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.flipY = false;
     t.repeat.set(1 / tile[0], 1 / tile[1]);
@@ -1473,6 +1484,12 @@ export function tex(name: string, tile: [number, number] = [1, 1], color = true)
   return t;
 }
 
+function loadPng(url: string): THREE.Texture {
+  let t!: THREE.Texture;
+  track(new Promise<void>((done, fail) => (t = texLoader.load(url, () => done(), undefined, () => fail(new Error(url))))));
+  return t;
+}
+
 /**
  * A BC7 texture as tex() hands out textures: at once, filled in when it has
  * loaded (materials share it before then; it is not drawn until then). If
@@ -1480,7 +1497,7 @@ export function tex(name: string, tile: [number, number] = [1, 1], color = true)
  */
 function compressed(base: string): THREE.Texture {
   const t = new THREE.CompressedTexture([], 1, 1);
-  fillBc7(t, `${base}.bc7`).catch(async (e) => {
+  track(fillBc7(t, `${base}.bc7`).catch(async (e) => {
     console.warn("texture", base, e);
     const img = await texLoader.loadAsync(`${base}.png`);
     const c = new OffscreenCanvas(img.image.width, img.image.height);
@@ -1491,7 +1508,7 @@ function compressed(base: string): THREE.Texture {
     t.format = THREE.RGBAFormat as unknown as THREE.CompressedPixelFormat;
     t.minFilter = THREE.LinearFilter;
     t.needsUpdate = true;
-  });
+  }));
   return t;
 }
 
