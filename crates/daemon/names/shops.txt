@@ -92,3 +92,24 @@ North Market Hall
 Town Market
 Market Cross Hall
 Produce Exchange
+[s10]
+The Bijou
+The Electric
+The Starlight
+The Lumen
+The Astra
+The Tivoli
+The Coronet
+The Majestic
+The Savoy
+The Alhambra
+The Regal
+The Palladium
+The Trocadero
+The Aurora
+The Rialto
+The Galaxy
+The Plaza
+The Roxy
+The Empress
+The Orpheum

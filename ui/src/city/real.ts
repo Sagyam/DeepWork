@@ -7,6 +7,7 @@
 // This module loads the models and owns their materials: PBR from the
 // library with baked AO and world-space weathering, and window glass that
 // shows a room behind it (interior.ts). models.ts stacks the pieces.
+import { bills, FILMS, posters, programmes } from "./cinema";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { KTXLoader } from "three/examples/jsm/loaders/KTXLoader.js";
@@ -71,8 +72,12 @@ export interface RealDef {
    * stumps of wall stand on it.
    */
   walls?: [number, number, number, number];
+  /** The box [w, d, x, z] the highest part stands on, where it is only part of the building (a tower): loose chunks, smoke and fire at the top keep to it. */
+  crown?: [number, number, number, number];
   /** A piece for the broken top at damage 2 and 3, in place of loose chunks and stumps. */
   ruin?: { piece: string; y: number; ry?: number };
+  /** A piece that turns (a windmill's sails) round `axis` at `at`, building-local. It stands still once damaged, and is gone at damage 2. */
+  rotor?: { piece: string; at: [number, number, number]; axis: [number, number, number] };
   /** Stand-back on a landmark's site, bigger than a lot (a forecourt). */
   siteFront?: number;
 }
@@ -95,6 +100,10 @@ const C6_PLATE = 3.45;
 const C6_RIDGE = 5.55;
 const C8_E = 3.0;
 const C8_RIDGE = 6.78;
+/** C9's storeys, and the finial on its turret. */
+const C9_G = 4.0;
+const C9_E = 7.0;
+const C9_HAT = 13.7;
 const C7_G = 3.0;
 const C7_TOP = 5.6;
 const C7_RIDGE = 9.34;
@@ -106,6 +115,10 @@ const S2_F2 = 3.2;
 /** S2's frieze, cornice and roof above its top storey: the slates start 1.04 m up, the stacks top out 4.8 m up. */
 const S2_EAVES = 1.04;
 const S3_TOP = 3.36;
+/** S10's wall head: the roof piece (parapets, crown, blade sign, bow roof) stands on it. */
+const S10_E = 7.6;
+/** S11's granary eaves: the roof piece (the granary's tiles, the mill's cap) stands on it. */
+const S11_E = 4.6;
 /** S9's eaves line: the roof piece (gables, slates, lantern) stands on it. */
 const S9_E = 7.0;
 /** S8's wall head: the roof piece (parapet, fin tower) stands on it. */
@@ -505,6 +518,26 @@ export const DEFS: Record<string, RealDef> = {
     smoke: () => new THREE.Vector3(-4.37, C7_RIDGE + 2.3, -0.22),
     debris: 0xd8cfc0,
   },
+  c9: {
+    id: "c9",
+    kind: "cottage",
+    style: "classic",
+    // The porch round the turret and its steps in front, the stack on the left.
+    w: 12.0,
+    d: 12.6,
+    front: 1.5,
+    floors: () => 2,
+    stack: (floors, roof) => [
+      ...(floors > 0 ? [{ piece: "ground", y: 0 }] : []),
+      ...(floors > 1 ? [{ piece: "upper", y: C9_G }] : []),
+      ...(floors > 1 && roof ? [{ piece: "roof", y: C9_E }] : []),
+    ],
+    top: (floors) => (floors > 1 ? C9_E : C9_G),
+    height: () => C9_HAT,
+    smoke: () => new THREE.Vector3(-5.12, 12.2, -2.55),
+    debris: 0xd8d0c0,
+    walls: [7.8, 7.6, -1.1, -1.8],
+  },
   s1: {
     id: "s1",
     kind: "shop",
@@ -596,6 +629,40 @@ export const DEFS: Record<string, RealDef> = {
     height: () => S9_E + 4.2,
     debris: 0x8a4e3c,
     walls: [13.6, 13.0, 0, 0],
+  },
+  s10: {
+    id: "s10",
+    kind: "shop",
+    style: "classic",
+    // The front's corners to the screen wall; the marquee hangs 2.7 m out over the set-back.
+    w: 13.6,
+    d: 10.8,
+    front: 3.0,
+    floors: () => 1,
+    stack: (floors, roof) => [...(floors > 0 ? [{ piece: "body", y: 0 }] : []), ...(roof ? [{ piece: "roof", y: S10_E }] : [])],
+    top: () => S10_E,
+    // The tower's crown; the blade's globe is at 14.4 m.
+    height: () => 12.2,
+    debris: 0xd8ccb8,
+  },
+  s11: {
+    id: "s11",
+    kind: "shop",
+    style: "factory",
+    // The stage round the tower, the granary beside it; the sails sweep wider, above the roofs.
+    w: 14.2,
+    d: 10.0,
+    front: 2.4,
+    floors: () => 1,
+    stack: (floors, roof) => [...(floors > 0 ? [{ piece: "body", y: 0 }] : []), ...(roof ? [{ piece: "roof", y: S11_E }] : [])],
+    // The tower's curb; the granary's eaves are at S11_E.
+    top: () => 11.6,
+    // The cap's finial; the top sail reaches 19 m.
+    height: () => 15.4,
+    debris: 0x8a4e3c,
+    walls: [4.0, 4.0, -1.9, 0],
+    crown: [3.6, 3.6, -1.9, 0],
+    rotor: { piece: "sails", at: [-1.9, 12.75, 3.55], axis: [0, 0.139, 0.99] },
   },
   s7: {
     id: "s7",
@@ -1389,13 +1456,24 @@ export function realPiece(id: string, name: string): RealPart[] {
 
 const texLoader = new THREE.TextureLoader();
 const library = new Map<string, THREE.Texture>();
+/** Library textures still on their way: what uses them draws black until they land. */
+const coming = new Set<Promise<unknown>>();
+
+function track(p: Promise<unknown>) {
+  const q: Promise<unknown> = p.catch((e) => console.warn("texture", e)).finally(() => coming.delete(q));
+  coming.add(q);
+}
+
+export const texturesComing = () => coming.size > 0;
+/** Resolves once every texture asked for so far has loaded (or failed). */
+export const texturesSettled = async () => void (await Promise.all(coming));
 
 /** A library texture; `tile` is its size in metres (UV0 is in metres). */
 export function tex(name: string, tile: [number, number] = [1, 1], color = true): THREE.Texture {
   const key = `${name}:${tile}`;
   let t = library.get(key);
   if (!t) {
-    t = isBc7(`${BASE}tex/${name}.png`) ? compressed(`${BASE}tex/${name}`) : texLoader.load(`${BASE}tex/${name}.png`);
+    t = isBc7(`${BASE}tex/${name}.png`) ? compressed(`${BASE}tex/${name}`) : loadPng(`${BASE}tex/${name}.png`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.flipY = false;
     t.repeat.set(1 / tile[0], 1 / tile[1]);
@@ -1406,6 +1484,12 @@ export function tex(name: string, tile: [number, number] = [1, 1], color = true)
   return t;
 }
 
+function loadPng(url: string): THREE.Texture {
+  let t!: THREE.Texture;
+  track(new Promise<void>((done, fail) => (t = texLoader.load(url, () => done(), undefined, () => fail(new Error(url))))));
+  return t;
+}
+
 /**
  * A BC7 texture as tex() hands out textures: at once, filled in when it has
  * loaded (materials share it before then; it is not drawn until then). If
@@ -1413,7 +1497,7 @@ export function tex(name: string, tile: [number, number] = [1, 1], color = true)
  */
 function compressed(base: string): THREE.Texture {
   const t = new THREE.CompressedTexture([], 1, 1);
-  fillBc7(t, `${base}.bc7`).catch(async (e) => {
+  track(fillBc7(t, `${base}.bc7`).catch(async (e) => {
     console.warn("texture", base, e);
     const img = await texLoader.loadAsync(`${base}.png`);
     const c = new OffscreenCanvas(img.image.width, img.image.height);
@@ -1424,7 +1508,7 @@ function compressed(base: string): THREE.Texture {
     t.format = THREE.RGBAFormat as unknown as THREE.CompressedPixelFormat;
     t.minFilter = THREE.LinearFilter;
     t.needsUpdate = true;
-  });
+  }));
   return t;
 }
 
@@ -1840,13 +1924,41 @@ const stationNames = new NameSheet(1, 8, 2048, 128, ["CROSSROADS SERVICE", "BLUE
   g.fillText(text, 1024, y, 1880);
 });
 
+/** Picture houses' names on the marquee's enamel, 2048 x 178 a row: cream letters with a gilt edge, lit at night, on clear. */
+const pictureNames = new NameSheet(1, 8, 2048, 178, ["THE BIJOU", "THE ELECTRIC", "THE STARLIGHT", "THE LUMEN", "THE ASTRA", "THE TIVOLI", "THE CORONET", "THE MAJESTIC"], (g, _x, y0, name) => {
+  const y = y0 + 92;
+  const text = spaced(name.toUpperCase(), 5);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = "800 138px Futura, 'Century Gothic', 'Avenir Next', 'DejaVu Sans', sans-serif";
+  g.lineJoin = "round";
+  g.lineWidth = 12;
+  g.strokeStyle = "#c8963a";
+  g.strokeText(text, 1024, y, 1900);
+  g.fillStyle = "#fff4d8";
+  g.fillText(text, 1024, y, 1900);
+});
+
+/** One film's bill out of a canvas that holds them all, in columns or in rows. */
+function bill(c: HTMLCanvasElement, film: number, columns = false): THREE.Texture {
+  const t = sheet(c);
+  const n = FILMS.length;
+  t.flipY = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = columns ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  t.repeat.set(columns ? 1 / n : 1, columns ? 1 : 1 / n);
+  t.offset.set(columns ? film / n : 0, columns ? 0 : film / n);
+  t.anisotropy = 8;
+  return t;
+}
+
 /** Firms' names painted on a factory's frieze, 2048 x 128 a row: cream letters, weathered, on clear. */
-const worksNames = new NameSheet(1, 8, 2048, 128, ["HOLLIS & WARD · ENGINEERS", "BRANDT MACHINE WORKS", "NORTHGATE FOUNDRY CO.", "EAGLE SPRING & AXLE CO.", "MERCER BROS. · BOILERMAKERS", "UNION BOX & PAPER CO.", "CALDER WORSTED MILLS", "PARAGON CASTINGS LTD."], (g, _x, y0, name) => {
+function worksDraw(g: CanvasRenderingContext2D, y0: number, name: string, width = 2048) {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.font = "800 96px Impact, 'Arial Black', 'Helvetica Neue', sans-serif";
   g.fillStyle = "rgba(236,228,206,0.92)";
-  g.fillText(spaced(name.toUpperCase(), 1), 1024, y0 + 66, 1960);
+  g.fillText(spaced(name.toUpperCase(), 1), width / 2, y0 + 66, width - 88);
   // Weathered: the paint has flaked and washed out of the brick.
   g.globalCompositeOperation = "destination-out";
   let seed = 11 + nameHash(name.toUpperCase()) % 1000;
@@ -1859,7 +1971,10 @@ const worksNames = new NameSheet(1, 8, 2048, 128, ["HOLLIS & WARD · ENGINEERS",
     g.globalAlpha = 0.1 + rand() * 0.3;
     g.fillRect(rand() * 2048, y0 + rand() * 128, 4 + rand() * 12, 30 + rand() * 90);
   }
-});
+}
+const worksNames = new NameSheet(1, 8, 2048, 128, ["HOLLIS & WARD · ENGINEERS", "BRANDT MACHINE WORKS", "NORTHGATE FOUNDRY CO.", "EAGLE SPRING & AXLE CO.", "MERCER BROS. · BOILERMAKERS", "UNION BOX & PAPER CO.", "CALDER WORSTED MILLS", "PARAGON CASTINGS LTD."], (g, _x, y0, name) => worksDraw(g, y0, name));
+/** Millers' names, painted the same way across S11's granary, half as long for the height. */
+const millNames = new NameSheet(1, 8, 1024, 128, ["FOUR WINDS MILL", "SKYLARK MILL", "THE TALL MILL", "WESTWIND FLOUR CO.", "BARLEY HILL MILL", "TUCKER & DAUGHTERS · MILLERS", "GREAT SAIL MILL", "HARVEST MOON FLOUR"], (g, _x, y0, name) => worksDraw(g, y0, name, 1024));
 
 /** Cafés' names in gilt serif capitals for a frieze, 2048 x 128 a row: gold with a dark edge, on clear. */
 const cafeNames = new NameSheet(1, 16, 2048, 128, ["CAFÉ DES ARTS", "CAFFÈ BELLAVISTA", "KAFFEEHAUS ROSE", "CAFÉ DU COIN", "CAFÉ AMADEUS", "CAFÉ LUMIÈRE", "CAFFÈ DEL CORSO", "CAFÉ NOVA"], (g, _x, y0, name) => {
@@ -1909,11 +2024,13 @@ function namesFor(id: string, role: string): NameSheet | null {
     case "towername": return towerNames;
     case "dinername": return dinerNames;
     case "works": return worksNames;
+    case "millname": return millNames;
     case "cafename": return cafeNames;
     case "deconame": return decoNames;
     case "stationname": return stationNames;
     case "busname": return busNames;
     case "theatrename": return theatreNames;
+    case "picturename": return pictureNames;
     case "stonename": return id === "s9" ? marketNames : stoneNames;
     default: return null;
   }
@@ -1932,6 +2049,19 @@ export interface Paint {
   name?: string;
 }
 
+/**
+ * C9's paint, as the period's colour cards paired it: clapboard, shingles,
+ * trim, accent, sashes, front door.
+ */
+const LADIES = [
+  [0x8fa68c, 0xc8b46a, 0xf2ead2, 0x7a2a26, 0x3a2420, 0x6a2420], // sage, ochre, cream, oxblood
+  [0x7e9ab4, 0xdde4e8, 0xf6f4ee, 0x2c4468, 0xf4f0e6, 0xb07a2a], // grey-blue, white, navy
+  [0xe2b25a, 0xb8602e, 0xf6ecd4, 0x2e5a4c, 0x4a2a1e, 0x2e5a4c], // gold, russet, cream, bottle green
+  [0xc4848a, 0xe8c8c0, 0xf8f0e8, 0x6a2c48, 0x4a2034, 0x3e2638], // rose, shell, white, plum
+  [0x9a8cb4, 0xd4cce0, 0xf6f2f0, 0x4a3a78, 0x3a2e54, 0xa07828], // lilac, lavender, white, violet
+  [0x5e8a86, 0xe4d8b0, 0xf4eede, 0xb8582e, 0x24403e, 0xa84a26], // teal, buff, cream, terracotta
+  [0xf0e6cc, 0x8a9a78, 0xfaf6ea, 0x5a6e50, 0x3e4a38, 0x5a1e1c], // cream, moss, white, green
+];
 const BRICK_TINTS = [0xffffff, 0xe8d8cc, 0xc8b8b0, 0xf4e0c0];
 const SHOPFRONTS = [0x1f3a2e, 0x4a1c1c, 0x1c2a44, 0x222222, 0x3a2a4a, 0x2e4a52];
 const SIDING = [0xf2efe6, 0xf0e2b8, 0xc9d3bf, 0xb8c6cf, 0xe8ddd0, 0x9a3c30, 0xd9cdb4, 0xf4f1ea];
@@ -2349,7 +2479,7 @@ export function groundMat(name: string, tile: number, opts: Std & { normal?: num
  */
 export function realMat(id: string, role: string, paint: Paint, damage: number, variant = ""): THREE.Material {
   const pick = (list: number[], i: number) => list[((i % list.length) + list.length) % list.length];
-  const tinted = ["brick", "bluebrick", "rubbed", "steelframe", "doors", "corrugated", "works", "siding", "shutter", "shopframe", "door", "shingle", "sign", "cornice", "ghost", "render", "cladding", "alu", "shake", "boards", "timber", "chair", "enamel", "neon", "neon2", "dinername", "carpaint", "slate", "ridge", "rustic", "cafename", "parasol", "officeglass", "spandrel", "mullion", "blades", "towername", "cladstone", "boardform", "floodstone", "deco", "bronze", "deconame", "stationname", "stonename", "brownstone", "door2", "door3", "infill", "fieldstone", "stoneslate", "oak", "plaintile", "zincseam", "band", "fin", "modbrick", "mosaic", "o5panel", "brick2", "barnboard", ...LEAVES, "hedge"].includes(role) || (id === "a2" && role === "frame") || (id === "a5" && role === "stone");
+  const tinted = ["brick", "bluebrick", "rubbed", "steelframe", "doors", "corrugated", "works", "siding", "shutter", "shopframe", "door", "shingle", "sign", "cornice", "ghost", "render", "cladding", "alu", "shake", "boards", "timber", "chair", "enamel", "neon", "neon2", "dinername", "carpaint", "slate", "ridge", "rustic", "cafename", "parasol", "officeglass", "spandrel", "mullion", "blades", "towername", "cladstone", "boardform", "floodstone", "deco", "bronze", "deconame", "stationname", "stonename", "brownstone", "door2", "door3", "infill", "fieldstone", "stoneslate", "oak", "plaintile", "zincseam", "band", "fin", "modbrick", "mosaic", "o5panel", "brick2", "barnboard", "millcoat", "millname", "fanpaint", "picturename", "poster", "bill", "programme", "scallop", "ladytrim", "ladyaccent", "ladysash", ...LEAVES, "hedge"].includes(role) || (id === "a2" && role === "frame") || (id === "a5" && role === "stone");
   const names = namesFor(id, role);
   const cell = names?.cell(paint.name, paint.signs) ?? -1;
   const key = `${id}:${role}:${damage}:${variant}:${tinted ? `${paint.wall}:${paint.accent}:${paint.roof}:${paint.signs}:${cell}` : ""}`;
@@ -2366,6 +2496,7 @@ export function realMat(id: string, role: string, paint: Paint, damage: number, 
   };
   const accent = id === "c1" ? pick(SHUTTERS, paint.accent) : pick(SHOPFRONTS, paint.accent);
   const frame = pick(FRAMES, paint.roof);
+  const lady = LADIES[(paint.wall + paint.accent) % LADIES.length];
   /** Glossy glass without a room behind: sky reflections only. */
   const sheen = (params: THREE.MeshPhysicalMaterialParameters) => {
     const g = new THREE.MeshPhysicalMaterial({ roughness: 0.08, ior: 1.5, ...params });
@@ -2396,7 +2527,8 @@ export function realMat(id: string, role: string, paint: Paint, damage: number, 
       if (damage < 2) m.userData.night = 0.22;
       break;
     case "works":
-      m = new THREE.MeshStandardMaterial({ map: worksNames.texture(cell), transparent: true, opacity: 0.85, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    case "millname":
+      m = new THREE.MeshStandardMaterial({ map: names!.texture(cell), transparent: true, opacity: 0.85, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       break;
     case "ashlar": m = w(pbr("ashlar", [2.4, 1.8], { roughness: 0.85 }), 1.4); break;
     case "granite": m = w(new THREE.MeshStandardMaterial({ map: tex("granite_col"), roughness: 0.5 }), 0.5); break;
@@ -2404,9 +2536,14 @@ export function realMat(id: string, role: string, paint: Paint, damage: number, 
     case "wood": m = w(pbr("wood", [1.2, 1.2], { roughness: 0.9 }), 0.8); break;
     case "deck": m = w(pbr("wood", [1.2, 1.2], { roughness: 0.8, color: 0xb8c0c4 }), 0.6); break;
     case "concrete": m = w(pbr("stone", [2, 2], { color: 0xb8b8b4, roughness: 0.95 }), 1); break;
-    case "siding": m = w(pbr("siding", [2.4, 1.2], { rough: true, color: pick(SIDING, paint.wall) }), 0.7); break;
+    case "siding": m = w(pbr("siding", [2.4, 1.2], { rough: true, color: id === "c9" ? lady[0] : pick(SIDING, paint.wall) }), 0.7); break;
     case "shingle": m = w(pbr("shingle", [2, 1.12], { roughness: 0.95, color: pick(SHINGLES, paint.roof) }), 0.8); break;
     case "shutter": m = w(pbr("louvre", [1, 1], { roughness: 0.55, color: id === "s2" ? pick(S2_SHUTTERS, paint.wall + paint.roof) : accent })); break;
+    // C9's fish-scale shingles and joinery.
+    case "scallop": m = w(pbr("scallop", [1.2, 1.2], { roughness: 0.8, color: lady[1] }), 0.5); break;
+    case "ladytrim": m = w(plain(lady[2], 0.5), 0.4); break;
+    case "ladyaccent": m = w(plain(lady[3], 0.45), 0.3); break;
+    case "ladysash": m = w(plain(lady[4], 0.4)); break;
     case "trim": m = w(plain(0xeeebe2, 0.55), 0.5); break;
     case "cornice": m = w(plain(pick(id === "a2" ? ROW_CORNICES : CORNICES, paint.roof), 0.5, 0.2), 1.2); break;
     case "brownstone": m = w(pbr("brownstone", [2.4, 1.8], { rough: true, color: pick(BROWNSTONES, paint.wall) }), 1.5); break;
@@ -2415,11 +2552,11 @@ export function realMat(id: string, role: string, paint: Paint, damage: number, 
     case "gutter": m = w(plain(0xe4e2dc, 0.4, 0.3)); break;
     case "frame": m = w(plain(id === "c1" ? 0xf2efe8 : id === "a2" ? pick(SASHES, paint.roof) : 0xe9e4d8, 0.42)); break;
     case "shopframe": m = w(plain(accent, 0.35)); break;
-    case "door": m = w(plain(id === "c1" ? accent : id === "c3" || id === "c8" ? frame : id === "c4" ? pick(BRIGHTS, paint.accent + paint.wall) : id === "c2" || id === "c5" || id === "c6" || id === "c7" || id === "a2" || id === "a5" || id === "a7" ? pick(HERITAGE, paint.accent) : 0x3a2216, 0.38)); break;
+    case "door": m = w(plain(id === "c9" ? lady[5] : id === "c1" ? accent : id === "c3" || id === "c8" ? frame : id === "c4" ? pick(BRIGHTS, paint.accent + paint.wall) : id === "c2" || id === "c5" || id === "c6" || id === "c7" || id === "a2" || id === "a5" || id === "a7" ? pick(HERITAGE, paint.accent) : 0x3a2216, 0.38)); break;
     // A2's other two houses.
     case "door2": m = w(plain(pick(HERITAGE, paint.accent + 2), 0.38)); break;
     case "door3": m = w(plain(pick(HERITAGE, paint.accent + 5), 0.38)); break;
-    case "render": m = w(pbr("render", [3, 3], { roughness: 0.9, normal: 0.6, color: id === "h1" || id === "o5" ? 0xf0eee8 : id === "s2" ? pick(STUCCO, paint.wall) : id === "a3" ? pick(MID_RENDERS, paint.wall) : id === "c7" ? pick(LIMEWASH, paint.wall) : id === "a4" ? pick(PASTELS, paint.wall) : pick(RENDERS, paint.wall) }), id === "s2" ? 1.2 : id === "a3" ? 0.45 : 0.4);
+    case "render": m = w(pbr("render", [3, 3], { roughness: 0.9, normal: 0.6, color: id === "h1" || id === "o5" ? 0xf0eee8 : id === "s2" ? pick(STUCCO, paint.wall) : id === "a3" ? pick(MID_RENDERS, paint.wall) : id === "c7" ? pick(LIMEWASH, paint.wall) : id === "a4" || id === "s10" ? pick(PASTELS, paint.wall) : pick(RENDERS, paint.wall) }), id === "s2" ? 1.2 : id === "a3" ? 0.45 : 0.4);
       // A3's walls sit deep between balconies: the bake over-darkens them against the bounce they would get.
       if (id === "a3") (m as THREE.MeshStandardMaterial).aoMapIntensity = 0.55;
       break;
@@ -2527,6 +2664,36 @@ export function realMat(id: string, role: string, paint: Paint, damage: number, 
       if (damage < 2) m.userData.night = 0.6;
       break;
     }
+    // The windmill: its tower tarred, limewashed or left in brick; white
+    // joinery, the cap's painted boards, sailcloth and sacking.
+    case "millcoat": {
+      const coat = (paint.wall + paint.roof) % 3;
+      m = w(coat === 1 ? pbr("render", [3, 3], { roughness: 0.92, normal: 1, color: 0xf4f0e4 }) : pbr("brick", [1.72, 1.8], { rough: coat === 2, roughness: 0.75, color: coat ? 0xffffff : 0x4a4444 }), 1.5);
+      break;
+    }
+    case "tar": m = w(pbr("brick", [1.72, 1.8], { roughness: 0.7, color: 0x3a3636 }), 1); break;
+    case "tarboard": m = w(pbr("battens", [1.3, 1.3], { roughness: 0.8, color: 0x3c3836 }), 0.8); break;
+    case "millwhite": m = w(plain(0xf0ece0, 0.6), 0.8); break;
+    case "capboard": m = w(pbr("boards", [1.4, 1.4], { roughness: 0.7, color: 0xf6f2e6 }), 0.9); break;
+    case "fanpaint": m = w(plain(pick(BRIGHTS, paint.accent), 0.5), 0.5); break;
+    case "canvas": m = w(plain(0xe6dcc4, 0.95), 0.6); break;
+    case "sack": m = w(plain(0xc8b48c, 0.95), 0.6); break;
+    // The picture house: its name, and the bills for what's on, lit from behind.
+    case "picturename": {
+      const t = pictureNames.texture(cell);
+      m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 0.3, emissive: 0xffe2a8, emissiveMap: t, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      if (damage < 2) m.userData.night = 1.1;
+      break;
+    }
+    case "poster":
+    case "bill":
+    case "programme": {
+      const t = role === "poster" ? bill(posters(), paint.signs % FILMS.length, true) : bill(role === "bill" ? bills() : programmes(), paint.signs % FILMS.length);
+      m = w(plain(0xffffff, 0.3, 0, { map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 }));
+      if (damage < 2) m.userData.night = role === "poster" ? 0.45 : 0.8;
+      break;
+    }
+    case "lightbox": m = w(plain(0xe8e0cc, 0.4)); break;
     case "busname": {
       const t = busNames.texture(cell);
       m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

@@ -24,7 +24,7 @@ import { onQuality, QUALITY, qualityPref, type QualitySpec } from "./quality";
 import { Fx } from "./fx";
 import { IMPOSTOR_NEAR, Impostors, loaded } from "./impostor";
 import { thumbnail } from "./thumbs";
-import { groundMat, interiorUniforms, LEAF_OPT, leafDepth, loadReal, realMat, realPiece, setRealEnv, setSignals, setSprayScale, setWaterTime, useModels } from "./real";
+import { groundMat, interiorUniforms, LEAF_OPT, leafDepth, loadReal, realMat, realPiece, setRealEnv, setSignals, setSprayScale, setWaterTime, texturesComing, texturesSettled, useModels } from "./real";
 import { modelsStatus, type ModelsStatus } from "../models";
 import { KERB_SET, LAMP_T, streetProps, TREE_T } from "./street";
 import { Traffic } from "./traffic";
@@ -80,6 +80,8 @@ interface Entry {
   jib?: THREE.Group;
   /** The jib's turn when the shadow map was last drawn. */
   jibShadow?: number;
+  /** A windmill's sails: how far they have turned since the shadow map was last drawn, in radians. */
+  rotorShadow?: number;
   ghost?: THREE.Mesh;
   surrendering?: boolean;
   /** Seconds of accumulated emitter time, per emitter. */
@@ -87,6 +89,11 @@ interface Entry {
   rise?: { t: number; dur: number };
   hit?: number;
 }
+
+/** Sails: radians a second in a dead calm, and what a full gale adds; and how far they turn before their shadow is redrawn. */
+const ROTOR_CALM = 0.15;
+const ROTOR_WIND = 1.1;
+const ROTOR_SHADOW = 0.05;
 
 /** Sun direction, light colours and sky look for a local hour. */
 function daylight(hour: number) {
@@ -385,6 +392,11 @@ export class City {
   /** The shop's picture of a blueprint (thumbs.ts), or null while its model is not loaded. */
   blueprintPic(id: string): string | null {
     return thumbnail(this.renderer, id);
+  }
+
+  /** Resolves when the pictures just drawn can be drawn again with all their textures; null if they have them. */
+  picsPending(): Promise<void> | null {
+    return texturesComing() ? texturesSettled() : null;
   }
 
   static async create(el: HTMLElement, story: (text: string) => void): Promise<City> {
@@ -1180,6 +1192,12 @@ export class City {
       if (e.rise || e.hit !== undefined) {
         movers.push(e.group);
         move = true;
+      } else if (e.info.rotor) {
+        movers.push(e.info.rotor.group);
+        if ((e.rotorShadow ?? 1) > ROTOR_SHADOW) {
+          e.rotorShadow = 0;
+          move = true;
+        }
       }
       if (e.jib) {
         movers.push(e.jib);
@@ -1495,6 +1513,12 @@ export class City {
           else this.fx.smokeAt(tmp, em.rate > 3, this.night);
         }
       });
+      if (e.info.rotor) {
+        // They turn clockwise, seen from the street, on frames that draw anyway (like the clouds).
+        const turn = dt * (ROTOR_CALM + ROTOR_WIND * this.weather.wind);
+        e.info.rotor.group.rotateOnAxis(e.info.rotor.axis, -turn);
+        e.rotorShadow = (e.rotorShadow ?? 1) + turn;
+      }
       if (e.jib) e.jib.rotation.y = Math.sin(this.t * 0.15 + e.spec.index) * 0.9;
       if (e.ghost) {
         const m = e.ghost.material as THREE.MeshBasicMaterial;

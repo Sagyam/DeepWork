@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { building, fitReal } from "./models";
 import type { Spec } from "./plan";
-import { DEFS, hasReal } from "./real";
+import { DEFS, hasReal, texturesComing } from "./real";
 
 const W = 240;
 const H = 180;
@@ -34,6 +34,8 @@ function scene(): THREE.Scene {
 /**
  * The picture of design `id` (a blueprint's model id) as a PNG data URL, or
  * null while its model is not loaded. `seed` picks its paint, as in the city.
+ * Kept only once the textures are in: a design not yet in town asks for its
+ * own here, and is drawn black in places until they land (texturesSettled()).
  */
 export function thumbnail(renderer: THREE.WebGLRenderer, id: string, seed = 3): string | null {
   const hit = cache.get(id);
@@ -103,6 +105,6 @@ export function thumbnail(renderer: THREE.WebGLRenderer, id: string, seed = 3): 
   }
   ctx.putImageData(img, 0, 0);
   const url = canvas.toDataURL("image/png");
-  cache.set(id, url);
+  if (!texturesComing()) cache.set(id, url);
   return url;
 }

@@ -21,6 +21,8 @@ export interface ModelInfo {
   night: THREE.MeshStandardMaterial[];
   /** The concrete colour for debris when it collapses. */
   debris: number;
+  /** What the scene turns with the wind (`RealDef.rotor`), and the axis it turns round. */
+  rotor?: { group: THREE.Group; axis: THREE.Vector3 };
   /** Beacons on the crane's jib, which turns (jib-local). */
   jibBeacons?: THREE.Vector3[];
 }
@@ -162,6 +164,21 @@ function stackReal(p: Parts, s: Spec, def: RealDef, floors: number, roof: boolea
   const anchors: Record<string, THREE.Vector3> = {};
   if (roof && def.smoke) anchors.smoke = def.smoke(floors).add(new THREE.Vector3(0, KERB, 0));
   return { top: def.top(floors) + KERB, w: s.w, d: s.d, anchors };
+}
+
+/** A model's turning part (`rotor` in its RealDef) as a group of its own, stopped at an angle by seed. */
+function addRotor(g: THREE.Group, s: Spec, def: RealDef, info: ModelInfo) {
+  if (!def.rotor) return;
+  const { piece, at, axis } = def.rotor;
+  const p = new Parts();
+  putReal(p, def, piece, paintOf(s), s.damage, info, 0, 0, 0);
+  const group = new THREE.Group();
+  p.into(group);
+  group.position.set(at[0], at[1] + KERB, at[2]);
+  const ax = new THREE.Vector3(...axis).normalize();
+  group.rotateOnAxis(ax, ((s.seed % 7) - 3) * 0.1);
+  g.add(group);
+  if (s.damage === 0) info.rotor = { group, axis: ax };
 }
 
 /** The model's own broken top (`ruin` in its RealDef), set on its stack. False if it has none. */
@@ -584,6 +601,23 @@ function realYard(p: Parts, rp: Parts, s: Spec, def: RealDef, r: () => number) {
       for (const x of [-half + 0.1, half - 0.1]) fenceRun(p, "wall_brick", x, -s.d / 2 + 0.6, x, back + 0.12, 1.6);
       break;
     }
+    case "c9": {
+      // A front garden behind iron railings, a brick path to the porch steps
+      // edged in low box, flowers along the porch's foot and round the
+      // turret, a cherry at the corner; behind, a lawn closed by a hedge.
+      p.box(lawn(), LOT - 0.4, KERB, LOT - 0.4, 0, 0, cz);
+      const fz = front - 0.35;
+      const gx = -0.45; // the steps (c9_queenanne.py)
+      const foot = 6.4;
+      p.box(mat(0x9a5040, { roughness: 0.85 }), 1.5, KERB + 0.03, fz - foot + 0.3, gx, 0, (fz + foot) / 2);
+      fenceRun(p, "fence_iron", -half, fz, gx - 0.8, fz, 0.9);
+      fenceRun(p, "fence_iron", gx + 0.8, fz, half, fz, 0.9);
+      for (const x of [-4.4, -3.5, -2.2]) shrub(p, x, 5.0, s.seed * 5 + x * 3, KERB, 0.55);
+      for (const [x, z] of [[1.3, 5.75], [2.3, 5.75], [3.3, 5.75], [5.0, 5.2], [6.45, 2.6], [6.45, 1.5], [6.45, 0.2]]) if (r() < 0.9) shrub(p, x, z, s.seed * 7 + x * 3 + z, KERB, 0.5);
+      tree(p, -half + 1.1, fz - 1.3, 0.4, s.seed + 1, KERB, ["cherry", "young", "cherry"]);
+      hedge(p, LOT - 0.4, KERB + 1.5, 0.7, 0, 0, back + 0.55, s.seed);
+      break;
+    }
     case "c3": {
       // Lawn; a drive to the garage with the car on it, stepping slabs to
       // the recessed door, a hedge along the street and across the back.
@@ -747,6 +781,22 @@ function realYard(p: Parts, rp: Parts, s: Spec, def: RealDef, r: () => number) {
       for (let i = 0; i < 2; i++) p.box(bin, 0.7, 1.1, 0.7, 2.4 + i * 0.85, KERB, back + 0.5);
       break;
     }
+    case "s10": {
+      // Paving to the kerb under the marquee, clipped box in troughs under
+      // the poster cases (no trees: they would hide the signs); an alley
+      // down each side, the bins and crates behind by the dock door.
+      p.box(mat(0xa29e96, { roughness: 0.95 }), LOT - 0.4, KERB, LOT - 0.4, 0, 0, cz);
+      p.box(groundMat("pave", 3.6, { roughness: 0.88, color: 0xe6e0d4 }), LOT - 0.4, KERB + 0.02, front - s.d / 2 + 0.1, 0, 0, (front + s.d / 2 - 0.1) / 2);
+      for (const sx of [-1, 1]) {
+        p.box(mat(0x2a2c30, { roughness: 0.4 }), 1.5, KERB + 0.5, 0.6, sx * 5.75, 0, s.d / 2 + 0.6);
+        hedge(p, 1.3, KERB + 1.05, 0.42, sx * 5.75, 0, s.d / 2 + 0.6, s.seed + sx);
+      }
+      const bin = mat(0x2a4a34, { roughness: 0.6 });
+      for (let i = 0; i < 2; i++) p.box(bin, 0.7, 1.1, 0.7, -5.9 + i * 0.85, KERB, back + 0.7);
+      const wood = mat(0x8a6a40, { roughness: 0.9 });
+      for (let i = 0; i < 3; i++) p.box(wood, 0.7, 0.45, 0.5, 1.4 + (i % 2) * 0.1, KERB + i * 0.45, back + 0.6, 0, (r() - 0.5) * 0.3);
+      break;
+    }
     case "s8": {
       // Concrete to the pavement and under the canopy, a car drawn up at the
       // pumps (between the islands or outside one); the bins out back.
@@ -763,6 +813,22 @@ function realYard(p: Parts, rp: Parts, s: Spec, def: RealDef, r: () => number) {
       parked(p, 1.0, back + 1.6, Math.PI / 2, s.seed + 3, KERB, { name: "van" });
       const bin = mat(0x2a4a34, { roughness: 0.6 });
       for (let i = 0; i < 2; i++) p.box(bin, 0.7, 1.1, 0.7, -half + 0.8 + i * 0.85, KERB, back + 0.7);
+      break;
+    }
+    case "s11": {
+      // Gravel to the pavement before the doors, grass round the tower's
+      // foot under the stage; a picket of bollards keeps carts off it; the
+      // miller's van behind the granary, a hedge along the back.
+      p.box(lawn(), LOT - 0.4, KERB, LOT - 0.4, 0, 0, cz);
+      const fz = front;
+      const gravel = gravelMat(0xd8ccb0);
+      p.box(gravel, 6.6, KERB + 0.03, fz - 3.1 - 0.2, 4.4, 0, (fz + 3.1) / 2 - 0.1);
+      p.box(gravel, 1.6, KERB + 0.03, fz - 3.4 - 0.2, -1.9, 0, (fz + 3.4) / 2 - 0.1);
+      for (let x = -half + 0.5; x < -2.9; x += 1.6) furniture(p, "bollard", x, KERB, fz - 0.45);
+      furniture(p, "bollard", 0.2, KERB, fz - 0.45);
+      parked(p, 4.4, back + 1.5, Math.PI / 2, s.seed + 3, KERB, { name: "van" });
+      hedge(p, LOT - 0.4, KERB + 1.2, 0.6, 0, 0, back + 0.35, s.seed);
+      for (const [x, z] of [[-6.6, 4.6], [-5.6, 5.3], [-6.9, -3.4]]) if (r() < 0.9) shrub(p, x, z, s.seed * 5 + x * 3, KERB, 0.7);
       break;
     }
     case "s4": {
@@ -1012,17 +1078,17 @@ function realYard(p: Parts, rp: Parts, s: Spec, def: RealDef, r: () => number) {
 }
 
 /** Broken-off top: jagged chunks and bent rebar on a cut body; `k` scales them down for small buildings. */
-function wreckTop(p: Parts, w: number, d: number, y: number, color: number, r: () => number, k = 1) {
+function wreckTop(p: Parts, w: number, d: number, y: number, color: number, r: () => number, k = 1, cx = 0, cz = 0) {
   const conc = mat(0x5a5652, { roughness: 1 });
   const wall = mat(new THREE.Color(color).multiplyScalar(0.45).getHex());
   for (let i = 0; i < 9; i++) {
     const cw = w * (0.15 + r() * 0.3) * k;
     const ch = (0.6 + r() * 2.4) * k;
-    p.box(r() < 0.5 ? conc : wall, cw, ch, d * (0.15 + r() * 0.35) * k, (r() - 0.5) * (w - cw), y - 0.3, (r() - 0.5) * d * 0.7, r(), (r() - 0.5) * 0.5, (r() - 0.5) * 0.5);
+    p.box(r() < 0.5 ? conc : wall, cw, ch, d * (0.15 + r() * 0.35) * k, cx + (r() - 0.5) * (w - cw), y - 0.3, cz + (r() - 0.5) * d * 0.7, r(), (r() - 0.5) * 0.5, (r() - 0.5) * 0.5);
   }
   const steel = mat(0x2a2422, { roughness: 0.6, metalness: 0.5 });
   for (let i = 0; i < 6; i++) {
-    p.box(steel, 0.12, (1.5 + r() * 2.5) * k, 0.12, (r() - 0.5) * w * 0.9, y, (r() - 0.5) * d * 0.9, 0, (r() - 0.5) * 0.9, (r() - 0.5) * 0.9);
+    p.box(steel, 0.12, (1.5 + r() * 2.5) * k, 0.12, cx + (r() - 0.5) * w * 0.9, y, cz + (r() - 0.5) * d * 0.9, 0, (r() - 0.5) * 0.9, (r() - 0.5) * 0.9);
   }
 }
 
@@ -1242,14 +1308,16 @@ export function building(s: Spec): { group: THREE.Group; info: ModelInfo } {
   const top = stackReal(p, s, def, floors, !broken, info);
   if (top.anchors.smoke) info.emitters.push({ pos: top.anchors.smoke, kind: "smoke", rate: s.damage ? 0 : s.style === "factory" || s.style === "powerstation" ? 1.4 : 0.25 });
   if (top.anchors.beacon) info.beacons.push(top.anchors.beacon);
-  if (broken && !putRuin(p, s, def)) wreckTop(p, top.w, top.d, top.top, def.debris, r, THREE.MathUtils.clamp(top.top / 20, 0.4, 1));
+  const [cw, cd, cx, cz] = def.crown ?? [top.w, top.d, 0, 0];
+  if (broken && !putRuin(p, s, def)) wreckTop(p, cw, cd, top.top, def.debris, r, THREE.MathUtils.clamp(top.top / 20, 0.4, 1), cx, cz);
   if (s.shiny && !broken) finial(p, top.top);
+  if (!broken) addRotor(g, s, def, info);
 
   if (s.damage >= 1) {
     const h = top.top;
-    info.emitters.push({ pos: new THREE.Vector3((r() - 0.5) * top.w * 0.5, h + 0.5, (r() - 0.5) * top.d * 0.5), kind: "smoke", rate: broken ? 7 : 2.2 });
+    info.emitters.push({ pos: new THREE.Vector3(cx + (r() - 0.5) * cw * 0.5, h + 0.5, cz + (r() - 0.5) * cd * 0.5), kind: "smoke", rate: broken ? 7 : 2.2 });
     if (broken) {
-      info.emitters.push({ pos: new THREE.Vector3((r() - 0.5) * top.w * 0.4, h, (r() - 0.5) * top.d * 0.4), kind: "fire", rate: 14 });
+      info.emitters.push({ pos: new THREE.Vector3(cx + (r() - 0.5) * cw * 0.4, h, cz + (r() - 0.5) * cd * 0.4), kind: "fire", rate: 14 });
       info.emitters.push({ pos: new THREE.Vector3(s.w * 0.51, h * (0.3 + r() * 0.4), 0), kind: "fire", rate: 5 });
     }
     // Scorch on the lawn.
@@ -1263,7 +1331,7 @@ export function building(s: Spec): { group: THREE.Group; info: ModelInfo } {
 }
 
 /** Models whose walls are brick or stone: their ruins keep ragged stumps of wall. */
-const MASONRY = new Set(["a1", "a2", "a5", "a6", "a7", "s1", "s2", "s4", "s5", "s6", "s7", "s9", "o4", "c2", "c5", "c7", "l1", "l3", "f1", "e1", "p1", "l5", "l7", "l8", "l9", "l10", "l14", "e2", "e3", "p2", "w2"]);
+const MASONRY = new Set(["a1", "a2", "a5", "a6", "a7", "s1", "s2", "s4", "s5", "s6", "s7", "s9", "s10", "s11", "o4", "c2", "c5", "c7", "l1", "l3", "f1", "e1", "p1", "l5", "l7", "l8", "l9", "l10", "l14", "e2", "e3", "p2", "w2"]);
 
 /**
  * A ruin (damage 3) of a realistic building: the burnt shell left standing,

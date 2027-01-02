@@ -478,6 +478,7 @@ function renderShop() {
   if (!world) return;
   $("#shop-coins").textContent = `You have ${world.coins ?? 0} coins.`;
   $("#shop-main").innerHTML = shopHtml(world, status?.session != null, skyline ? (id) => skyline!.blueprintPic(id) : undefined);
+  void skyline?.picsPending()?.then(() => shopDialog.open && renderShop());
 }
 
 function openShop() {

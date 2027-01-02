@@ -1035,6 +1035,16 @@ class Mesh:
             f[self.fixed] = 1
         return f
 
+    def slope(self, role, pts, out=Z, smooth=False):
+        """A roof plane at any angle, UVs in metres along its courses and up its slope."""
+        pts = [Vector(p) for p in pts]
+        n = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+        if n.dot(Vector(out)) < 0:
+            n = -n
+        up = (Z - n * n.z).normalized()
+        along = up.cross(n)
+        return self.poly(role, pts, out=n, uvs=[(p.dot(along), p.dot(up)) for p in pts], smooth=smooth)
+
     def box(self, role, lo, hi, skip=()):
         (x0, y0, z0), (x1, y1, z1) = lo, hi
         x0, x1 = min(x0, x1), max(x0, x1)
@@ -1147,6 +1157,29 @@ class Mesh:
         if not closed:
             for ring, p, q in ((rings[0], pts[0], pts[1]), (rings[-1], pts[-1], pts[-2])):
                 self.poly(role, ring, out=p - q)
+
+    def proof(self, role, poly, profile, smooth=False):
+        """psweep() for roofs: a hip, spire or bell-cast over a convex polygon, courses level on every face."""
+        P = [Vector(p) for p in poly]
+        n = len(P)
+
+        def ring(o, z):
+            out = []
+            for i in range(n):
+                t0, t1 = (P[i] - P[i - 1]).normalized(), (P[(i + 1) % n] - P[i]).normalized()
+                n0, n1 = Vector((t0.y, -t0.x)), Vector((t1.y, -t1.x))  # outward
+                bis = (n0 + n1).normalized()
+                q = P[i] + bis * (o / bis.dot(n0))
+                out.append(Vector((q.x, q.y, z)))
+            return out
+
+        rings = [ring(o, z) for o, z in profile]
+        for r0, r1 in zip(rings, rings[1:]):
+            for i in range(n):
+                j = (i + 1) % n
+                t = (P[j] - P[i]).normalized()
+                self.slope(role, [r0[i], r0[j], r1[j], r1[i]], out=Vector((t.y, -t.x, 0.3)), smooth=smooth)
+        return rings
 
     def finish(self, sharp=None):
         """`sharp` (radians): edges whose faces meet at a steeper angle shade hard, the rest smooth."""
