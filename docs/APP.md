@@ -49,6 +49,7 @@ A renderer failure only loses the picture: the HUD keeps working.
 | `walks.ts` | Pedestrians: two walking lines per pavement, zebras on the walk phase. Pure, tested |
 | `street.ts` | Where pavement furniture stands; the scene, cars and people share it |
 | `traffic.ts` | Draws the cars (tilted on the hills) and people (limbs swung in the vertex shader) |
+| `cinema.ts` | The picture house's invented films: posters, marquee bills, programmes |
 | `fx.ts` | Dust, sparks, fireworks |
 
 ### Weather
@@ -104,6 +105,7 @@ are blueprints and their prices.
 | C6 | Craftsman bungalow | cottage classic | `c6_bungalow.py` | in |
 | C7 | Half-timbered house | cottage classic | `c7_timber.py` | in |
 | C8 | Barn house | cottage modern | `c8_barn.py` | in |
+| C9 | Queen Anne house | cottage classic | `c9_queenanne.py` | in |
 | S1 | Main-street shop | shop classic | `s1_shop.py` | in |
 | S2 | Corner café | shop classic | `s2_cafe.py` | in |
 | S3 | Diner | shop diner | `s3_diner.py` | in |
@@ -113,6 +115,8 @@ are blueprints and their prices.
 | S7 | Corner store | shop classic | `s7_corner.py` | in |
 | S8 | Filling station | shop diner | `s8_station.py` | in |
 | S9 | Market hall | shop classic | `s9_market.py` | in |
+| S10 | Picture house | shop classic | `s10_cinema.py` | in |
+| S11 | Windmill | workshop | `s11_windmill.py` | in |
 | A1 | Pre-war brick block | apartment classic | `a1_apartment.py` | in |
 | A2 | Brownstone row | apartment townhouse | `a2_brownstone.py` | in |
 | A3 | Balcony block | apartment classic | `a3_balcony.py` | in |
@@ -159,10 +163,11 @@ carry a FOR SALE board. Park spots draw the
 decorations bought for them (`SPOTS` in `models.ts`).
 
 Signs that carry a name (S1 and S7's fascias; the café, diner and works friezes,
-S6's painted wall, S8's canopy fascia, O4's carved frieze, S9's name panel; the office, L2 and S5 name panels and canopies; L1 and
+S6's painted wall, S8's canopy fascia, O4's carved frieze, S9's name panel, S10's marquee, S11's painted wall; the office, L2 and S5 name panels and canopies; L1 and
 L3's gilt names) show the building's own name: `NameSheet` in
 `real.ts` paints each name into a shared sheet the first time a building
 asks for it. A1's two shop signs are stock, by seed.
+S10's posters and programme are invented films (`FILMS` in `cinema.ts`).
 
 Plan parks and the square are laid out in code (`park()` and `utility()` in
 `models.ts`) from these props on the shared ground textures (pave, ashlar,
@@ -200,6 +205,9 @@ behind `&opt=N` before they move to `scene.ts`. What was learned:
   without what moves; while a building rises, falls or shakes, debris
   flies or a crane turns, each frame copies it back and draws only the
   movers (`shadows()` in `scene.ts`). Redrawing everything doubled those frames.
+- **A windmill's sails turn with the weather's wind** (`rotor` in `RealDef`)
+  but wake no frames of their own; the cached shadow redraws only once they
+  have turned `ROTOR_SHADOW`.
 - **The ground is the dearest shader**: it draws after woods and buildings
   so the depth test skips what they cover, and samples grass or stone only
   where each shows.
